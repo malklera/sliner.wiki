@@ -1,4 +1,4 @@
-# Index
+# Documentation
 
 [Constants](#constants)
 
