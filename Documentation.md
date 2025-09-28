@@ -1,8 +1,3 @@
-# Overview
-
-Package liner implements a simple command line editor, inspired by [linenoise](https://github.com/antirez/linenoise/).
-This package supports WIN32 in addition to the xterm codes supported by everything else.
-
 # Index
 
 [Constants](#constants)
@@ -13,81 +8,35 @@ This package supports WIN32 in addition to the xterm codes supported by everythi
 
 [func TerminalMode() (ModeApplier, error)](#func-terminalmode)
 
-[func NewLiner() *State](#newliner)
+[func NewLiner() *State](#func-newliner)
 
-[type Completer](#type-completer)
 
 [type ModeApplier](#type-modeapplier)
 
 [type ShouldRestart](#shouldrestart)
 
-[type State]()
+[type State](#type-state)
 
-- [func (s *State) AppendHistory(item string)]()
+- [func (s *State) Close() error](#func-close)
 
-- [func (s *State) ClearHistory()]()
-
-- [func (s *State) Close() error]()
-
-- [func (s *State) PasswordPrompt(prompt string) (string, error)]()
-
-- [func (s *State) Prompt(prompt string) (string, error)]()
-
-- [func (s *State) PromptWithSuggestion(prompt string, text string, pos int) (string, error)]()
-
-- [func (s *State) ReadHistory(r io.Reader) (num int, err error)]()
-
-- [func (s *State) SetBeep(beep bool)]()
-
-- [func (s *State) SetCompleter(f Completer)]()
-
-- [func (s *State) SetCtrlCAborts(aborts bool)]()
-
-- [func (s *State) SetMultiLineMode(mlmode bool)]()
-
-- [func (s *State) SetShouldRestart(f ShouldRestart)]()
-
-- [func (s *State) SetTabCompletionStyle(tabStyle TabStyle)]()
-
-- [func (s *State) SetWordCompleter(f WordCompleter)]()
-
-- [func (s *State) WriteHistory(w io.Writer) (num int, err error)]()
-
-[type TabStyle]()
-
-[type WordCompleter]()
+- [func (s *State) PrefilledInput(text string, pos int) (string, error)](#func-prefilledinput)
 
 
 ## Constants
 
-[HistoryLimit]() is the maximum number of entries saved in the scrollback history.
-
-```go
-const HistoryLimit = 1000
-```
+[KillRingMax]() is the max number of elements to save on the killring.
 
 ```go
 const KillRingMax = 60
 ```
 
-[KillRingMax]() is the max number of elements to save on the killring.
-
 
 ## Variables
 
-[ErrInternal]() is returned when liner experiences an error that it cannot handle. 
-For example, if the number of colums becomes zero during an active call to Prompt
+[ErrCloseChannel]()  is returned when a channel is closed unexpectedly
 
 ```go
-var ErrInternal = errors.New("liner: internal error")
-```
-
-
-[ErrInvalidPrompt]() is returned from Prompt or PasswordPrompt if the prompt contains
-any unprintable runes (including substrings that could be colour codes on some platforms).
-
-```go
-var ErrInvalidPrompt = errors.New("invalid prompt")
+var ErrCloseChannel = errors.New("channel is closed")
 ```
 
 
@@ -104,6 +53,15 @@ var ErrNotTerminalOutput = errors.New("standard output is not a terminal")
 var ErrPromptAborted = errors.New("prompt aborted")
 ```
 
+
+[ErrZeroColumns]()  is returned if the number of colums becomes zero during an
+active call to Prompt
+
+```go
+var ErrZeroColums = errors.New("number of colums is zero")
+```
+
+
 ## Functions
 
 ### func TerminalSupported
@@ -118,17 +76,6 @@ TerminalSupported does not check all factors that may cause liner to not fully
 support the terminal (such as stdin redirection)
 
 
-### func TerminalMode
-
-```go
-func TerminalMode() (ModeApplier, error)
-```
-
-[TerminalMode]() returns the current terminal input mode as an InputModeSetter.
-
-This function is provided for convenience, and should not be necessary for most users of liner.
-
-
 ### func NewLiner
 
 ```go
@@ -141,17 +88,6 @@ restore the terminal to its previous state, call State.Close().
 
 ## Types
 
-### type Completer
-
-```go
-type Completer func(line string) []string
-```
-
-[Completer]() takes the currently edited line content at the left of the cursor 
-and returns a list of completion candidates. If the line is "Hello, wo!!!" and 
-the cursor is before the first '!', "Hello, wo" is passed to the completer which 
-may return {"Hello, world", "Hello, Word"} to have "Hello, world!!!".
-
 ### type ModeApplier
 
 ```go
@@ -162,6 +98,17 @@ type ModeApplier interface {
 
 [ModeApplier]() is the interface that wraps a representation of the terminal mode.
 ApplyMode sets the terminal to this mode.
+
+
+### func TerminalMode
+
+```go
+func TerminalMode() (ModeApplier, error)
+```
+
+[TerminalMode]() returns the current terminal input mode as an InputModeSetter.
+
+This function is provided for convenience, and should not be necessary for most users of liner.
 
 
 
@@ -186,25 +133,6 @@ type State struct {
 [State]() represents an open terminal
 
 
-### func (*State) AppendHistory
-
-```go
-func (s *State) AppendHistory(item string)
-```
-
-[AppendHistory]() appends an entry to the scrollback history. AppendHistory should
-be called iff Prompt returns a valid command.
-
-
-### func (*State) ClearHistory
-
-```go
-func (s *State) ClearHistory()
-```
-
-[ClearHistory]() clears the scrollback history.
-
-
 ### func (*State) Close
 
 ```go
@@ -214,184 +142,14 @@ func (s *State) Close() error
 [Close]() returns the terminal to its previous mode
 
 
-### func (*State) PasswordPrompt
+### func (*State) PrefilledInput
 
 ```go
-func (s *State) PasswordPrompt(prompt string) (string, error)
+func (s *State) PrefilledInput(text string, pos int) (string, error)
 ```
 
-[PasswordPrompt]() displays p, and then waits for user input. The input typed by 
-the user is not displayed in the terminal.
-
-
-### func (*State) Prompt
-
-```go
-func (s *State) Prompt(prompt string) (string, error)
-```
-
-[Prompt]() displays p and returns a line of user input, not including a trailing 
-newline character. An io.EOF error is returned if the user signals end-of-file by 
-pressing Ctrl-D. Prompt allows line editing if the terminal supports it.
-
-
-### func (*State) PromptWithSuggestion
-
-```go
-func (s *State) PromptWithSuggestion(prompt string, text string, pos int) (string, error)
-```
-
-[PromptWithSuggestion]() displays prompt and an editable text with cursor at given 
+[PrefilledInput]() displays an editable text field with cursor at given 
 position. The cursor will be set to the end of the line if given position is negative 
 or greater than length of text (in runes). Returns a line of user input, not 
 including a trailing newline character. An io.EOF error is returned if the user 
 signals end-of-file by pressing Ctrl-D.
-
-
-### func (*State) ReadHistory
-
-```go
-func (s *State) ReadHistory(r io.Reader) (num int, err error)
-```
-
-[ReadHistory]() reads scrollback history from r. Returns the number of lines read, 
-and any read error (except io.EOF).
-
-
-### func (*State) SetBeep
-
-```go
-func (s *State) SetBeep(beep bool)
-```
-
-[SetBeep]() sets whether liner should beep the terminal at various times (output 
-ASCII BEL, 0x07). Default is true (will beep).
-
-
-### func (*State) SetCompleter
-
-```go
-func (s *State) SetCompleter(f Completer)
-```
-
-[SetCompleter]() sets the completion function that Liner will call to fetch 
-completion candidates when the user presses tab.
-
-
-### func (*State) SetCtrlCAborts
-
-```go
-func (s *State) SetCtrlCAborts(aborts bool)
-```
-
-[SetCtrlCAborts]() sets whether Prompt on a supported terminal will return an 
-ErrPromptAborted when Ctrl-C is pressed. The default is false (will not return 
-when Ctrl-C is pressed). Unsupported terminals typically raise SIGINT (and Prompt 
-does not return) regardless of the value passed to SetCtrlCAborts.
-
-
-### func (*State) SetMultiLineMode
-
-```go
-func (s *State) SetMultiLineMode(mlmode bool)
-```
-
-[SetMultiLineMode]() sets whether line is auto-wrapped. The default is false (single line).
-
-
-### func (*State) SetShouldRestart
-
-```go
-func (s *State) SetShouldRestart(f ShouldRestart)
-```
-
-[SetShouldRestart]() sets the restart function that Liner will call to determine 
-whether to retry the call to, or return the error returned by, readNext.
-
-
-### func (*State) SetTabCompletionStyle
-
-```go
-func (s *State) SetTabCompletionStyle(tabStyle TabStyle)
-```
-
-[SetTabCompletionStyle]() sets the behvavior when the Tab key is pressed for 
-auto-completion. TabCircular is the default behavior and cycles through the list 
-of candidates at the prompt. TabPrints will print the available completion 
-candidates to the screen similar to BASH and GNU Readline
-
-
-### func (*State) SetWordCompleter
-
-```go
-func (s *State) SetWordCompleter(f WordCompleter)
-```
-
-[SetWordCompleter]() sets the completion function that Liner will call to fetch 
-completion candidates when the user presses tab.
-
-
-### func (*State) WriteHistory
-
-```go
-func (s *State) WriteHistory(w io.Writer) (num int, err error)
-```
-
-[WriteHistory]() writes scrollback history to w. Returns the number of lines 
-successfully written, and any write error.
-
-Unlike the rest of liner's API, WriteHistory is safe to call from another 
-goroutine while Prompt is in progress. This exception is to facilitate the saving 
-of the history buffer during an unexpected exit (for example, due to Ctrl-C being invoked)
-
-Example ¶
-```go
-var s State
-s.AppendHistory("foo")
-s.AppendHistory("bar")
-
-buf := new(bytes.Buffer)
-_, err := s.WriteHistory(buf)
-if err == nil {
-	history := strings.Split(strings.TrimSpace(buf.String()), "\n")
-	for i, line := range history {
-		fmt.Println("History entry", i, ":", line)
-	}
-}
-```
-
-
-### type TabStyle
-
-```go
-type TabStyle int
-```
-
-[TabStyle]() is used to select how tab completions are displayed.
-
-```go
-const (
-	TabCircular TabStyle = iota
-	TabPrints
-)
-```
-
-Two tab styles are currently available:
-
-[TabCircular]() cycles through each completion item and displays it directly on the prompt
-
-[TabPrints]() prints the list of completion items to the screen after a second 
-tab key is pressed. This behaves similar to GNU readline and BASH (which uses readline)
-
-
-### type WordCompleter
-
-```go
-type WordCompleter func(line string, pos int) (head string, completions []string, tail string)
-```
-
-[WordCompleter]() takes the currently edited line with the cursor position and 
-returns the completion candidates for the partial word to be completed. If the 
-line is "Hello, wo!!!" and the cursor is before the first '!', ("Hello, wo!!!", 9)
-is passed to the completer which may returns ("Hello, ", {"world", "Word"}, "!!!")
-to have "Hello, world!!!".

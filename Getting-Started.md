@@ -2,53 +2,22 @@
 package main
 
 import (
+	"github.com/malklera/sliner/pkg/liner"
 	"log"
-	"os"
-	"path/filepath"
-	"strings"
-
-	"github.com/malklera/prompt"
-)
-
-var (
-	history_fn = filepath.Join(os.TempDir(), ".prompt_example_history")
-	names      = []string{"john", "james", "mary", "nancy"}
 )
 
 func main() {
 	line := liner.NewLiner()
 	defer line.Close()
 
-	line.SetCtrlCAborts(true)
+	log.Println("What is the best language?")
 
-	line.SetCompleter(func(line string) (c []string) {
-		for _, n := range names {
-			if strings.HasPrefix(n, strings.ToLower(line)) {
-				c = append(c, n)
-			}
-		}
-		return
-	})
+	input, err := line.PrefilledInput("Go", -1)
 
-	if f, err := os.Open(history_fn); err == nil {
-		line.ReadHistory(f)
-		f.Close()
+	if err != nil {
+		log.Fatalf("Error with the input: %v", err)
 	}
 
-	if name, err := line.Prompt("What is your name? "); err == nil {
-		log.Print("Got: ", name)
-		line.AppendHistory(name)
-	} else if err == liner.ErrPromptAborted {
-		log.Print("Aborted")
-	} else {
-		log.Print("Error reading line: ", err)
-	}
-
-	if f, err := os.Create(history_fn); err != nil {
-		log.Print("Error writing history file: ", err)
-	} else {
-		line.WriteHistory(f)
-		f.Close()
-	}
+	log.Printf("The best language is '%s'", input)
 }
 ```
